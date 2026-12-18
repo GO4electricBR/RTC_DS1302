@@ -26,11 +26,10 @@ import time
 import operator
 import RPi.GPIO
 
-
 class RTC_DS1302:
-   RTC_DS1302_SCLK = 2
-   RTC_DS1302_CE = 3
-   RTC_DS1302_IO = 4
+   RTC_DS1302_SCLK = 31 #2
+   RTC_DS1302_CE = 32   #3
+   RTC_DS1302_IO = 29   #4
 
    CLK_PERIOD = 0.00001
 
@@ -96,19 +95,20 @@ class RTC_DS1302:
          RPi.GPIO.output(self.RTC_DS1302_SCLK, 0)
 
          Bit = operator.mod(Byte, 2)
-         Byte = operator.div(Byte, 2)
+         Byte = Byte // 2  # Use integer division
          time.sleep(self.CLK_PERIOD)
          RPi.GPIO.output(self.RTC_DS1302_IO, Bit)
 
          time.sleep(self.CLK_PERIOD)
          RPi.GPIO.output(self.RTC_DS1302_SCLK, 1)
+      print(f"Wrote byte: {Byte:02x}")  # Debug print
       
 
 #/******************************************/
 #/* Read a byte of data to the DS1302 RTC. */
 #/******************************************/
    def ReadByte(self):
-      RPi.GPIO.setup(self.RTC_DS1302_IO, RPi.GPIO.IN, pull_up_down=RPi.GPIO.PUD_DOWN)
+      RPi.GPIO.setup(self.RTC_DS1302_IO, RPi.GPIO.IN, pull_up_down=RPi.GPIO.PUD_UP)
 
       Byte = 0
       for Count in range(8):
@@ -116,11 +116,11 @@ class RTC_DS1302:
          RPi.GPIO.output(self.RTC_DS1302_SCLK, 1)
 
          time.sleep(self.CLK_PERIOD)
-         RPi.GPIO.output(self.RTC_DS1302_SCLK, 0)
-         
-         time.sleep(self.CLK_PERIOD)
          Bit = RPi.GPIO.input(self.RTC_DS1302_IO)
          Byte |= ((2 ** Count) * Bit)
+         RPi.GPIO.output(self.RTC_DS1302_SCLK, 0)
+         time.sleep(self.CLK_PERIOD)
+      print(f"Read byte: {Byte:02x}")  # Debug print
 
       return Byte
 
@@ -169,19 +169,19 @@ class RTC_DS1302:
 # Write address byte.
       self.WriteByte(int("10111110", 2))
 # Write seconds data.
-      self.WriteByte(operator.mod(Second, 10) | operator.div(Second, 10) * 16)
+      self.WriteByte(operator.mod(Second, 10) | (Second // 10) * 16)  # Use integer division
 # Write minute data.
-      self.WriteByte(operator.mod(Minute, 10) | operator.div(Minute, 10) * 16)
+      self.WriteByte(operator.mod(Minute, 10) | (Minute // 10) * 16)  # Use integer division
 # Write hour data.
-      self.WriteByte(operator.mod(Hour, 10) | operator.div(Hour, 10) * 16)
+      self.WriteByte(operator.mod(Hour, 10) | (Hour // 10) * 16)  # Use integer division
 # Write day data.
-      self.WriteByte(operator.mod(Day, 10) | operator.div(Day, 10) * 16)
+      self.WriteByte(operator.mod(Day, 10) | (Day // 10) * 16)  # Use integer division
 # Write month data.
-      self.WriteByte(operator.mod(Month, 10) | operator.div(Month, 10) * 16)
+      self.WriteByte(operator.mod(Month, 10) | (Month // 10) * 16)  # Use integer division
 # Write day of week data.
-      self.WriteByte(operator.mod(DayOfWeek, 10) | operator.div(DayOfWeek, 10) * 16)
+      self.WriteByte(operator.mod(DayOfWeek, 10) | (DayOfWeek // 10) * 16)  # Use integer division
 # Write year of week data.
-      self.WriteByte(operator.mod(Year, 10) | operator.div(Year, 10) * 16)
+      self.WriteByte(operator.mod(Year, 10) | (Year // 10) * 16)  # Use integer division
 # Make sure write protect is turned off.
       self.WriteByte(int("00000000", 2))
 # Make sure trickle charge mode is turned off.
@@ -202,19 +202,25 @@ class RTC_DS1302:
       Data = ""
 
       Byte = self.ReadByte()
-      DateTime["Second"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Second"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
       Byte = self.ReadByte()
-      DateTime["Minute"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Minute"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
       Byte = self.ReadByte()
-      DateTime["Hour"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Hour"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
       Byte = self.ReadByte()
-      DateTime["Day"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Day"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
       Byte = self.ReadByte()
-      DateTime["Month"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Month"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
       Byte = self.ReadByte()
-      DateTime["DayOfWeek"] = (operator.mod(Byte, 16) + operator.div(Byte, 16) * 10) - 1
+      DateTime["DayOfWeek"] = (operator.mod(Byte, 16) + (Byte // 16) * 10) - 1  # Use integer division
       Byte = self.ReadByte()
-      DateTime["Year"] = operator.mod(Byte, 16) + operator.div(Byte, 16) * 10
+      DateTime["Year"] = operator.mod(Byte, 16) + (Byte // 16) * 10  # Use integer division
+
+      print(f"DateTime: {DateTime}")  # Debug print
+
+      if DateTime["DayOfWeek"] < 0 or DateTime["DayOfWeek"] >= len(self.DOW):
+          print("Invalid DayOfWeek value:", DateTime["DayOfWeek"])
+          DateTime["DayOfWeek"] = 0  # Default to Monday if invalid
 
       Data = self.DOW[DateTime["DayOfWeek"]] + " " + format(DateTime["Year"] + 2000, "04d") + "-" + format(DateTime["Month"], "02d") + "-" + format(DateTime["Day"], "02d")
       Data += " " + format(DateTime["Hour"], "02d") + ":" + format(DateTime["Minute"], "02d") + ":" + format(DateTime["Second"], "02d")

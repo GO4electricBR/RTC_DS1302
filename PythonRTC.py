@@ -28,7 +28,6 @@
 # Use the class for the DS1302 RTC chip.
 import RTC_DS1302
 
-
 # Create an instance of the RTC class.
 ThisRTC = RTC_DS1302.RTC_DS1302()
 
